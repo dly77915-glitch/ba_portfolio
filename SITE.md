@@ -1,0 +1,19 @@
+# Site specification v1
+Status: approved scope; route and publishing details proposed.
+
+## Goal and users
+Personal BA portfolio for recruiters, peers and professional readers. Scan experience and credentials, browse projects, inspect evidence and read research notes. Owner updates content directly in Google Sheets, no website admin.
+
+## Routes (relative to deployment base)
+EN default: `/`, `/projects/`, `/projects/[slug]/`, `/credentials/`, `/blog/`, `/blog/[slug]/`. VI equivalents under `/vi/` with same stable slugs. Preserve existing `/projects/ht-beauty/` path. Four global navigation entries only. Language switch maps to same entity when translation exists; otherwise show a clearly labelled unavailable translation and link to original or localized listing. No fake translation. 404 page. No About, Contact, Skills, authentication, CRUD, CMS UI, list/grid toggle or design archive in MVP.
+
+## Functional requirements
+FR01 navigate all listing/detail routes with direct URLs and browser back/forward. FR02 Home follows DESIGN.md and uses featured flags/order. FR03 Projects shows all published entries; case-insensitive title/summary/topic/tech search and category/topic filters, result count, reset/empty state. FR04 detail renders ordered typed content blocks and genuine links/media, TOC when appropriate. FR05 credentials gallery and image lightbox, optional verification URL, expiry/score only when applicable. FR06 Blog chronological published notes, search/topic filter, article detail and references. FR07 bilingual UI and content, explicit missing translation. FR08 no drafts/private records in JSON, build artifacts, sitemap or client search index. FR09 owner edits private sheet, public changes appear on successful rebuild; no direct visitor writes. FR10 SEO metadata, canonical, language alternates when present, sitemap, robots, share image if available. FR11 responsive sidebar, keyboard access and reduced motion. FR12 preserve previous successful live deployment if fetch/validation/build fails.
+
+## Content inventory (from prior discussion, not source-file audit)
+Profile: Thao Dang / Đặng Lý Phương Thảo; Cat Speak BA Collaborator Jul 2026–present; FPT IS SAP Consultant Intern Aug–Nov 2026; KOCMate Application Operations and Marketing Intern Jun–Sep 2025; UEH ERP Aug 2023–Mar 2027 expected. CV URL and portrait pending. LinkedIn https://www.linkedin.com/in/thao-dang-53026041a/ ; GitHub https://github.com/dly77915-glitch ; email dly77915@gmail.com. Confirm public copy and contact details before release.
+HT Beauty Clinic: academic simulated ERP prototype, Apr–Jun 2026, team of 5, Odoo 19 Community/Python/PostgreSQL. BA, ERD/models, configuration, testing; verify exact evidence and contributions. Legacy case study https://dly77915-glitch.github.io/ba_portfolio/projects/ht-beauty/ ; source https://github.com/thaodang31231024250-blip/ht_beauty_management_nhomf . Preserve authorized assets, no measured business impact claims. Do not publish Cat Speak internal work or any drafts without approval.
+Credentials: CS50 Introduction to Programming with Python (Dec 2025), TOEIC L&R 735/990 (Oct 2026–Oct 2028; issuer verify), ASEAN Foundation AI Career Readiness Training (Nov 2026). First two featured. Verify actual certificate images, dates, links and redact sensitive IDs if required. No confirmed published blog posts; use empty state.
+
+## Nonfunctional requirements
+Static HTML content readable without JS; enhance search/filter/sidebar/lightbox with small scripts. Accessibility WCAG AA target. Optimize media, no unnecessary dependencies, no secrets/private data in public repo. No placeholder projects/posts in production. Test route base and deep links before release. Content changes should not require UI code edits; theme changes should not require sheet migration.
