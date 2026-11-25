@@ -1,0 +1,67 @@
+/*
+ * Neo Research — Design Tokens
+ * DESIGN.md v1 — approved visual direction
+ *
+ * Components consume these tokens; never reference raw hex values in component CSS.
+ * Keep this file independent of data contracts.
+ */
+
+:root {
+  /* ── Colour palette ───────────────────────────────────────── */
+  --color-canvas:          #FFFFFF;
+  --color-sidebar:         #F3F4F6;
+  --color-text:            #18181B;
+  --color-muted:           #656B77;
+  --color-link:            #2948DF;
+  --color-active:          #2948DF;
+  --color-selected-surface:#E9EDFF;
+  --color-border:          #E1E4EB;
+  --color-accent-lime:     #DDF39C; /* rare decorative use; never small text on white */
+
+  /* ── Typography ───────────────────────────────────────────── */
+  --font-primary: 'Geist', 'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono:    'Geist Mono', 'Fira Code', 'Consolas', monospace;
+
+  --text-h1:   clamp(32px, 4vw, 36px);
+  --text-h2:   clamp(22px, 3vw, 24px);
+  --text-h3:   clamp(15px, 2vw, 16px);
+  --text-body: clamp(14px, 1.6vw, 15px);
+  --text-meta: 12px;
+
+  --leading: 1.7;
+
+  --weight-normal:   400;
+  --weight-medium:   500;
+  --weight-semibold: 600;
+
+  /* ── Spacing ──────────────────────────────────────────────── */
+  --gap-section: clamp(32px, 5vw, 40px);
+  --gap-grid:    clamp(16px, 2.5vw, 20px);
+
+  /* ── Shape ────────────────────────────────────────────────── */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+
+  /* ── Layout ───────────────────────────────────────────────── */
+  --width-main:    960px;
+  --width-article: 720px;
+  --width-sidebar-expanded: 208px;
+  --width-sidebar-compact:   60px;
+
+  /* ── Motion ───────────────────────────────────────────────── */
+  --transition-ui: 200ms ease;
+
+  /* ── Tiles ────────────────────────────────────────────────── */
+  --tile-max-width: 280px;
+
+  /* ── Focus ────────────────────────────────────────────────── */
+  --focus-ring: 2px solid var(--color-link);
+  --focus-offset: 2px;
+}
+
+/* Honour user preference: disable transitions */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --transition-ui: 0ms;
+  }
+}

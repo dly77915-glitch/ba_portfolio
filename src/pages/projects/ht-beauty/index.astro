@@ -1,0 +1,42 @@
+---
+/**
+ * HT Beauty project detail — preserved legacy route.
+ * Slug: /projects/ht-beauty/
+ * Phase 01: scaffold only. Full block renderer in Phase 03.
+ */
+import BaseLayout from '@layouts/BaseLayout.astro';
+const base = import.meta.env.BASE_URL;
+---
+
+<BaseLayout
+  title="HT Beauty Clinic ERP — Thao Dang"
+  description="Academic simulated ERP prototype for HT Beauty Clinic using Odoo 19 Community."
+  lang="en"
+>
+  <nav aria-label="Breadcrumb" style="margin-bottom:1rem; font-size:var(--text-meta);">
+    <ol style="list-style:none; padding:0; display:flex; gap:0.5rem; flex-wrap:wrap;">
+      <li><a href={base}>Home</a></li>
+      <li aria-hidden="true">/</li>
+      <li><a href={`${base}projects/`}>Projects</a></li>
+      <li aria-hidden="true">/</li>
+      <li aria-current="page">HT Beauty Clinic</li>
+    </ol>
+  </nav>
+
+  <section class="section article-body" aria-labelledby="ht-beauty-heading">
+    <h1 id="ht-beauty-heading">HT Beauty Clinic ERP</h1>
+    <p class="text-muted" style="margin-top:0.5rem; font-size:var(--text-meta);">
+      Academic project &mdash; Apr &ndash; Jun 2026 &middot; Team of 5 &middot; Odoo 19 Community / Python / PostgreSQL
+    </p>
+    <p style="margin-top:1rem;" class="text-muted">
+      Phase 01 scaffold — full case study content implemented in Phase 03.
+    </p>
+    <p style="margin-top:1rem;">
+      <a
+        href="https://github.com/thaodang31231024250-blip/ht_beauty_management_nhomf"
+        rel="noopener noreferrer"
+        target="_blank"
+      >Source repository →</a>
+    </p>
+  </section>
+</BaseLayout>

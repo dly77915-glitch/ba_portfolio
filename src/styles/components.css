@@ -1,0 +1,93 @@
+/*
+ * Neo Research — Component tokens and shared component CSS.
+ * Import this in layouts; individual components import only what they need.
+ */
+
+@import './tokens.css';
+
+/* ── Shell layout ─────────────────────────────────────────── */
+.shell {
+  display: flex;
+  min-height: 100dvh;
+}
+
+.shell__sidebar {
+  flex-shrink: 0;
+  width: var(--width-sidebar-expanded);
+  background: var(--color-sidebar);
+  border-right: 1px solid var(--color-border);
+  transition: width var(--transition-ui);
+  overflow: hidden;
+}
+
+.shell__sidebar--compact {
+  width: var(--width-sidebar-compact);
+}
+
+.shell__main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.shell__content {
+  flex: 1;
+  max-width: var(--width-main);
+  margin-inline: auto;
+  padding: var(--gap-section) var(--gap-grid);
+  width: 100%;
+}
+
+/* ── Nav items ────────────────────────────────────────────── */
+.nav__item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  text-decoration: none;
+  font-size: var(--text-body);
+  font-weight: var(--weight-medium);
+  transition: background var(--transition-ui), color var(--transition-ui);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.nav__item:hover {
+  background: var(--color-border);
+  opacity: 1;
+}
+
+.nav__item[aria-current="page"],
+.nav__item--active {
+  background: var(--color-selected-surface);
+  color: var(--color-active);
+}
+
+/* ── Section gap ──────────────────────────────────────────── */
+.section {
+  margin-block-end: var(--gap-section);
+}
+
+/* ── Grid: project tiles ──────────────────────────────────── */
+.tile-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--tile-max-width), 100%), 1fr));
+  gap: var(--gap-grid);
+}
+
+/* ── Article reading width ────────────────────────────────── */
+.article-body {
+  max-width: var(--width-article);
+}
+
+/* ── Footer ───────────────────────────────────────────────── */
+.footer {
+  border-top: 1px solid var(--color-border);
+  padding: var(--gap-grid);
+  font-size: var(--text-meta);
+  color: var(--color-muted);
+  text-align: center;
+}

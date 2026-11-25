@@ -1,0 +1,91 @@
+---
+/**
+ * BaseLayout — shared shell for all pages.
+ * Provides sidebar nav, main content area, and footer.
+ * Consumes Neo Research design tokens exclusively.
+ */
+import '../styles/base.css';
+import '../styles/components.css';
+import Sidebar from '@components/shell/Sidebar.astro';
+import Footer from '@components/shell/Footer.astro';
+
+interface Props {
+  title: string;
+  description?: string;
+  lang?: 'en' | 'vi';
+  canonicalURL?: string;
+}
+
+const {
+  title,
+  description = 'BA Portfolio — Thao Dang',
+  lang = 'en',
+  canonicalURL,
+} = Astro.props;
+
+const base = import.meta.env.BASE_URL;
+---
+
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="generator" content={Astro.generator} />
+
+    <title>{title}</title>
+    <meta name="description" content={description} />
+
+    {canonicalURL && <link rel="canonical" href={canonicalURL} />}
+
+    <!-- Favicon placeholder -->
+    <link rel="icon" type="image/svg+xml" href={`${base}favicon.svg`} />
+
+    <!-- Preconnect for fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  </head>
+  <body>
+    <div class="shell" id="shell">
+      <Sidebar lang={lang} />
+
+      <div class="shell__main">
+        <main id="main-content" tabindex="-1">
+          <div class="shell__content">
+            <slot />
+          </div>
+        </main>
+        <Footer />
+      </div>
+    </div>
+
+    <!-- Sidebar state management (progressive enhancement) -->
+    <script>
+      const STORAGE_KEY = 'sidebar-compact';
+      const shell = document.getElementById('shell');
+      const sidebar = shell?.querySelector('.shell__sidebar') as HTMLElement | null;
+
+      function applyState() {
+        try {
+          const compact = localStorage.getItem(STORAGE_KEY) === 'true';
+          if (compact) {
+            sidebar?.classList.add('shell__sidebar--compact');
+          }
+        } catch {
+          // localStorage unavailable — ignore
+        }
+      }
+
+      applyState();
+
+      window.addEventListener('sidebar-toggle', () => {
+        try {
+          const isCompact = sidebar?.classList.toggle('shell__sidebar--compact');
+          localStorage.setItem(STORAGE_KEY, String(isCompact));
+        } catch {
+          // ignore
+        }
+      });
+    </script>
+  </body>
+</html>
