@@ -1,0 +1,10 @@
+---
+import ReadingPage from '@components/content/ReadingPage.astro';
+import { loadContent } from '@lib/content';
+export async function getStaticPaths() {
+ const data=await loadContent();
+ return data.posts.filter(x=>x.status==='published').map(x=>({params:{slug:x.slug}}));
+}
+const slug=Astro.params.slug!;
+---
+<ReadingPage lang="en" kind="post" slug={slug} />

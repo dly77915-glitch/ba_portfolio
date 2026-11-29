@@ -1,0 +1,11 @@
+---
+import ReadingPage from '@components/content/ReadingPage.astro';
+import { loadContent } from '@lib/content';
+import { nestedProjectParams } from '@lib/project-paths.mjs';
+export async function getStaticPaths() {
+ const data=await loadContent();
+ return nestedProjectParams(data.projects);
+}
+const {parent,slug}=Astro.params;
+---
+<ReadingPage lang="vi" kind="project" slug={slug!} parentSlug={parent!} />

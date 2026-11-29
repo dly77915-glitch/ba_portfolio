@@ -1,0 +1,43 @@
+---
+/**
+ * AssetImage — renders an asset reference with fallback.
+ * Accepts an asset object from SiteData or null.
+ */
+import type { Asset } from '@lib/validation';
+
+interface Props {
+  lang?: 'en' | 'vi';
+  asset: Asset | null | undefined;
+  class?: string;
+  style?: string;
+  sizes?: string;
+  loading?: 'lazy' | 'eager';
+  fallbackText?: string;
+}
+
+const {
+  lang = 'en',
+  asset,
+  class: cls = '',
+  style = '',
+  loading = 'lazy',
+  fallbackText,
+} = Astro.props;
+
+
+---
+
+{asset ? (
+  <img
+    src={asset.public_url}
+    alt={lang === 'vi' ? (asset.alt_vi ?? asset.alt_en ?? '') : (asset.alt_en ?? '')}
+    class={cls}
+    style={style}
+    loading={loading}
+    decoding="async"
+    width={asset.width ?? undefined}
+    height={asset.height ?? undefined}
+  />
+) : fallbackText ? (
+  <span class={`asset-fallback ${cls}`} aria-label={fallbackText}>{fallbackText}</span>
+) : null}

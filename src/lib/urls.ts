@@ -3,7 +3,7 @@
  * Reads BASE_URL from Astro environment (set via astro.config.mjs).
  */
 
-export const BASE = import.meta.env.BASE_URL;
+export const BASE = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 
 /** Resolve an internal path relative to the deployment base. */
 export function url(path: string): string {

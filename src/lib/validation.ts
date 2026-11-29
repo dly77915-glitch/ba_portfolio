@@ -1,6 +1,5 @@
 /**
- * Validation types and schema guards — Phase 01 stubs.
- * Full validation implemented alongside Phase 04 live adapter.
+ * Content model types. Runtime validation is implemented in contract.mjs.
  *
  * These types mirror DATA_SCHEMA.md exactly.
  */
@@ -9,7 +8,7 @@ export type Locale = 'en' | 'vi';
 export type AssetKind = 'image' | 'gif' | 'video' | 'pdf' | 'file';
 export type OwnerType = 'project' | 'post';
 export type BlockType =
-  | 'heading' | 'markdown' | 'image' | 'gif' | 'video'
+  | 'heading' | 'markdown' | 'image' | 'gallery' | 'gif' | 'video'
   | 'table' | 'code' | 'document' | 'link' | 'metric' | 'quote';
 
 export interface Asset {
@@ -34,17 +33,32 @@ export interface Profile {
   headline_vi: string | null;
   bio_en: string | null;
   bio_vi: string | null;
+  interests_en: string | null;
+  interests_vi: string | null;
+  role_en: string | null;
+  role_vi: string | null;
+  affiliation_en: string | null;
+  affiliation_vi: string | null;
   portrait_asset_id: string | null;
+  brand_logo_asset_id: string | null;
+  favicon_asset_id: string | null;
   cv_url: string | null;
   linkedin_url: string | null;
   github_url: string | null;
   email: string | null;
+  primary_cta_label_en?: string | null;
+  primary_cta_label_vi?: string | null;
+  primary_cta_url?: string | null;
+  secondary_cta_label_en?: string | null;
+  secondary_cta_label_vi?: string | null;
+  secondary_cta_url?: string | null;
 }
 
 export interface Experience {
   id: string;
   status: 'published';
   organization: string;
+  logo_asset_id?: string | null;
   role_en: string;
   role_vi: string;
   start_date: string;
@@ -83,6 +97,8 @@ export interface Project {
   featured: boolean;
   featured_order: number | null;
   thumbnail_asset_id: string | null;
+  cover_asset_id?: string | null;
+  parent_project_id?: string | null;
   repo_url: string | null;
   seo_description_en: string | null;
   seo_description_vi: string | null;
@@ -98,6 +114,10 @@ export interface Credential {
   expiry_date: string | null;
   score: string | null;
   image_asset_id: string | null;
+  issuer_logo_asset_id?: string | null;
+  description_en?: string | null;
+  description_vi?: string | null;
+  skills_json?: string[] | null;
   verification_url: string | null;
   featured: boolean;
   featured_order: number | null;

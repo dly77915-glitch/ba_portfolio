@@ -1,0 +1,141 @@
+---
+/**
+ * Projects listing page — EN.
+ * All published projects with search and category filter.
+ */
+import { metadataLabel } from '@lib/metadata.mjs';
+import BaseLayout from '@layouts/BaseLayout.astro';
+import ProjectTile from '@components/projects/ProjectTile.astro';
+import Icon from '@components/ui/Icon.astro';
+import { loadContent } from '@lib/content';
+import { sortProjects } from '@lib/reading-navigation';
+import { rootProjects } from '@lib/project-paths.mjs';
+
+interface Props { lang: 'en' | 'vi' }
+const { lang } = Astro.props;
+const tr = (en:string, vi:string) => lang === 'vi' ? vi : en;
+const data = await loadContent();
+const { projects, assets } = data;
+
+// All published projects, sorted by latest date then ID
+const sorted = sortProjects(rootProjects(projects));
+
+const categories = ['Professional','Academic','Personal'] as const;
+const categoryLabel = (cat: typeof categories[number]) => lang === 'vi' ? ({Professional:'Công việc',Academic:'Học thuật',Personal:'Cá nhân'}[cat]) : cat;
+const topics = [...new Set(sorted.flatMap(p=>p.topics_json))];
+---
+
+<BaseLayout
+  title={tr("Projects","Dự án")}
+  description={tr("Projects","Dự án")}
+  lang={lang}
+>
+  <section class="section" aria-labelledby="projects-heading">
+    <h1 id="projects-heading" class="page-title">{tr('Projects','Dự án')}</h1>
+
+    {sorted.length > 0 && <div class="archive-toolbar">
+      <div class="archive-toolbar__line">
+        <div class="archive-search">
+          <span class="archive-search__icon"><Icon name="search" size={16}/></span>
+          <input type="search" id="projects-search" class="form-input" placeholder={tr('Search projects…','Tìm dự án…')} aria-label={tr('Search projects','Tìm dự án')} autocomplete="off" />
+        </div>
+        {topics.length > 0 && <div class="archive-topic">
+          <select class="form-input" id="projects-topic" aria-label={tr('Filter by topic','Lọc theo chủ đề')}><option value="">{tr('All topics','Tất cả chủ đề')}</option>{topics.map(topic=><option value={topic}>{metadataLabel(topic)}</option>)}</select>
+          <span class="archive-topic__icon"><Icon name="chevron-down" size={14}/></span>
+        </div>}
+      </div>
+      <div class="archive-toolbar__line">
+        <div class="archive-toolbar__tabs" role="group" aria-label={tr('Filter by category','Lọc theo loại')}>
+          <button data-filter="all" aria-pressed="true" type="button">{tr('All','Tất cả')}</button>
+          {categories.map(cat=><button data-filter={cat} aria-pressed="false" type="button">{categoryLabel(cat)}</button>)}
+        </div>
+        <div class="archive-toolbar__status">
+          <button class="archive-toolbar__reset" id="projects-reset" type="button" hidden>{tr('Clear filters','Xóa bộ lọc')}</button>
+          <p class="archive-toolbar__count text-meta" id="projects-count" aria-live="polite" aria-atomic="true">{sorted.length} {tr(sorted.length === 1 ? 'project' : 'projects','dự án')}</p>
+        </div>
+      </div>
+    </div>}
+
+    <!-- Grid -->
+    {sorted.length === 0 ? (
+      <div class="empty-state">{tr('No published projects.','Chưa có dự án được công bố.')}</div>
+    ) : (
+      <div class="tile-grid" id="projects-grid">
+        {sorted.map(p => (
+          <div class="project-tile-wrap" data-title={[p.title_en,p.title_vi??''].join(' ').toLowerCase()} data-summary={[p.summary_en,p.summary_vi??''].join(' ').toLowerCase()} data-topics={[...p.topics_json,...p.topics_json.map(metadataLabel),...p.technologies_json].join(' ').toLowerCase()} data-topic-values={JSON.stringify(p.topics_json)} data-category={p.category}>
+            <ProjectTile project={p} assets={assets} lang={lang} />
+          </div>
+        ))}
+      </div>
+    )}
+
+    <!-- Empty search state -->
+    <div class="empty-state" id="projects-empty" hidden>
+      {tr('No projects match your search.','Không tìm thấy dự án phù hợp.')}
+
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .page-title { margin-block-end:24px; }
+  .project-tile-wrap { min-width:0; }
+</style>
+
+<script>
+  const searchInput = document.getElementById('projects-search') as HTMLInputElement | null;
+  const grid        = document.getElementById('projects-grid') as HTMLElement | null;
+  const countEl     = document.getElementById('projects-count') as HTMLElement | null;
+  const emptyEl     = document.getElementById('projects-empty') as HTMLElement | null;
+  const resetBtn    = document.getElementById('projects-reset') as HTMLButtonElement | null;
+  const filterBtns  = document.querySelectorAll<HTMLButtonElement>('[data-filter]');
+  const tiles       = document.querySelectorAll<HTMLElement>('.project-tile-wrap');
+
+  const topicSelect = document.getElementById('projects-topic') as HTMLSelectElement | null;
+  let currentCategory = 'all';
+  let currentSearch   = '';
+
+  function filter() {
+    let visible = 0;
+    tiles.forEach(tile => {
+      const catMatch  = currentCategory === 'all' || tile.dataset['category'] === currentCategory;
+      const q = currentSearch.trim().toLowerCase();
+      const textMatch = !q ||
+        (tile.dataset['title']   ?? '').includes(q) ||
+        (tile.dataset['summary'] ?? '').includes(q) ||
+        (tile.dataset['topics']  ?? '').includes(q);
+      const topicMatch = !topicSelect || topicSelect.value === '' || (JSON.parse(tile.dataset.topicValues ?? '[]') as string[]).includes(topicSelect.value);
+      const show = catMatch && textMatch && topicMatch;
+      tile.hidden = !show;
+      if (show) visible++;
+    });
+    if (countEl) countEl.textContent = document.documentElement.lang === 'vi' ? `${visible} dự án` : `${visible} project${visible !== 1 ? 's' : ''}`;
+    if (emptyEl) emptyEl.hidden = visible > 0;
+    if (resetBtn) resetBtn.hidden = !currentSearch.trim() && currentCategory === "all" && (!topicSelect || topicSelect.value === "");
+    if (grid)    grid.hidden    = visible === 0;
+  }
+
+  topicSelect?.addEventListener('change',filter);
+  searchInput?.addEventListener('input', () => {
+    currentSearch = searchInput.value;
+    filter();
+  });
+
+  filterBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      currentCategory = btn.dataset['filter'] ?? 'all';
+      filterBtns.forEach(b => {b.classList.toggle('active', b === btn);b.setAttribute('aria-pressed',String(b===btn));});
+      filter();
+    });
+  });
+
+  resetBtn?.addEventListener('click', () => {
+    if(topicSelect) topicSelect.value='';
+    currentSearch = '';
+    currentCategory = 'all';
+    if (searchInput) searchInput.value = '';
+    filterBtns.forEach(b => {const active=b.dataset['filter']==='all';b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));});
+    filter();
+    searchInput?.focus();
+  });
+</script>

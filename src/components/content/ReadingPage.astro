@@ -1,0 +1,179 @@
+---
+import BaseLayout from '@layouts/BaseLayout.astro';
+import ProjectTile from '@components/projects/ProjectTile.astro';
+import { rootProjects, childProjects, projectPath } from '@lib/project-paths.mjs';
+import BlockRenderer from '@components/content/BlockRenderer.astro';
+import Lightbox from '@components/ui/Lightbox.astro';
+import Icon from '@components/ui/Icon.astro';
+import { loadContent, isFixture } from '@lib/content';
+import { url } from '@lib/urls';
+import { safeUrl } from '@lib/markdown';
+import { sortProjects, sortPosts, adjacent, hasTranslation, formatReadingDate } from '@lib/reading-navigation';
+import { projectMetadata, topicLabels } from '@lib/metadata.mjs';
+import type { Locale, OwnerType, Project, Post } from '@lib/validation';
+interface Props { lang: Locale; kind: OwnerType; slug: string; parentSlug?: string }
+const {lang,kind,slug,parentSlug}=Astro.props;
+const data=await loadContent();
+const parent=kind==='project'&&parentSlug?rootProjects(data.projects).find(p=>p.slug===parentSlug):undefined;
+if(parentSlug&&!parent)throw new Error('Missing published root project');
+const ordered=kind==='project'?sortProjects(parent?childProjects(data.projects,parent.id):rootProjects(data.projects)):sortPosts(data.posts);
+const item=ordered.find(x=>x.slug===slug);
+if(!item) throw new Error(`Missing published ${kind}: ${slug}`);
+const tr=(en:string,vi:string)=>lang==='vi'?vi:en;
+const prefix=lang==='vi'?'/vi':'';
+const detailUrl=(entry:Project|Post)=>url(prefix+('category' in entry?projectPath(entry,data.projects):`/blog/${entry.slug}/`));
+const blocks=data.blocks.filter(b=>b.owner_type===kind&&b.owner_id===item.id&&b.locale===lang&&b.status==='published').sort((a,b)=>a.order-b.order);
+const missing=!hasTranslation(item,data.blocks,lang,kind);
+const title=missing?item.title_en:(lang==='vi'?item.title_vi??item.title_en:item.title_en);
+const summary=lang==='vi'?item.summary_vi??item.summary_en:item.summary_en;
+const seo=missing?tr('Translation unavailable.','Bản dịch tiếng Việt chưa có.'):(lang==='vi'?item.seo_description_vi??summary:item.seo_description_en??summary);
+const project='category' in item?item:undefined;
+const post='published_date' in item?item:undefined;
+const children=project&&!parent?sortProjects(childProjects(data.projects,project.id)):[];
+const parentBreadcrumb=parent?{title:lang==='vi'?parent.title_vi??parent.title_en:parent.title_en,href:detailUrl(parent)}:undefined;
+const thumbnail=project?data.assets.find(a=>a.id===project.thumbnail_asset_id):undefined;
+const image=thumbnail?.public_url;
+const cover=project?data.assets.find(a=>a.id===project.cover_asset_id&&a.status==='published'&&a.kind==='image'):undefined;
+const autoplayVideoId=project&&blocks[0]?.type==='video'?blocks[0].id:undefined;
+const coverSrc=cover?.public_url;
+const coverAlt=(lang==='vi'?cover?.alt_vi:cover?.alt_en)??cover?.alt_en??'';
+const coverCaption=(lang==='vi'?cover?.caption_vi:cover?.caption_en)??'';
+const headings=blocks.filter(b=>b.type==='heading');
+const showToc=!missing&&headings.length>=3;
+const original=url('category' in item?projectPath(item,data.projects):`/blog/${slug}/`);
+const date=(d:string)=>formatReadingDate(d,lang);
+const meta=project?projectMetadata(project,'detail',lang):post?[date(post.published_date),...topicLabels(post.topics_json,3,title)]:[];
+const duration=project&&!parent?[date(project.start_date),project.end_date&&project.end_date!==project.start_date?date(project.end_date):null].filter(Boolean).join(' - '):'';
+const repo=project?safeUrl(project.repo_url):null;
+const showRepo=repo&&!blocks.some(b=>b.type==='link'&&b.url===project?.repo_url);
+const neighbors=adjacent(ordered,slug,data.blocks,lang,kind);
+const navItems=[{entry:neighbors.previous,direction:'previous',label:kind==='project'?tr('Previous project','Dự án trước'):tr('Previous article','Bài viết trước')},{entry:neighbors.next,direction:'next',label:kind==='project'?tr('Next project','Dự án tiếp theo'):tr('Next article','Bài viết tiếp theo')} ] as const;
+---
+<BaseLayout title={title} description={seo} ogImage={isFixture?undefined:image} lang={lang} parentBreadcrumb={parentBreadcrumb}>
+  <Fragment slot="cover">
+    {!missing&&cover&&coverSrc&&<figure class="reading-cover">
+      <button type="button" aria-label={tr('Enlarge image','Phóng to ảnh')} data-lightbox="project-cover" data-src={coverSrc} data-alt={coverAlt} data-caption={coverCaption}>
+        <img src={coverSrc} alt={coverAlt} width={cover.width??undefined} height={cover.height??undefined} decoding="async"/>
+      </button>
+      {coverCaption&&<figcaption>{coverCaption}</figcaption>}
+    </figure>}
+  </Fragment>
+  <Lightbox lang={lang} />
+  <div class="reading-page">
+    <header class="reading-header">
+      {meta.length>0&&!missing&&<p class="reading-meta">{meta.map(value=><span>{value}</span>)}</p>}
+      <h1 lang={missing?'en':lang}>{title}</h1>
+      {!missing&&<p class="reading-summary">{summary}</p>}
+      {!missing&&project&&(duration||project.technologies_json.length>0)&&<dl class="reading-facts">
+        {duration&&<div><dt>{tr('Duration','Thời gian')}</dt><dd>{duration}</dd></div>}
+        {project.technologies_json.length>0&&<div><dt>{tr('Technology','Công nghệ')}</dt><dd>{project.technologies_json.join(' · ')}</dd></div>}
+      </dl>}
+      {!missing&&repo&&showRepo&&<a class="reading-repo" href={repo} target="_blank" rel="noopener noreferrer">{tr('Source repository','Mã nguồn dự án')}<Icon name="external-link" size={14}/></a>}
+    </header>
+    <div class:list={['reading-layout',{'reading-layout--toc':showToc}]} data-reading-layout>
+      {showToc&&<aside class="reading-toc">
+        <details open>
+          <summary>{tr('On this page','Trong trang này')}</summary>
+          <nav aria-label={tr('Table of contents','Mục lục')}>
+            {headings.map(b=><a data-toc href={`#${b.anchor??b.id}`} class:list={[{'toc-sub':b.heading_level===3}]}>{b.text}</a>)}
+          </nav>
+        </details>
+      </aside>}
+      <article class="reading-article">
+        {missing?<p class="reading-missing">{tr('Translation unavailable.','Bản dịch tiếng Việt chưa có.')} <a href={original} lang="en">Read original (English) <Icon name="external-link" size={13}/></a></p>:<BlockRenderer blocks={blocks} assets={data.assets} lang={lang} autoplayVideoId={autoplayVideoId}/>}
+        {!missing&&children.length>0&&<section class="reading-children" aria-label={tr('Selected work','Công việc tiêu biểu')}>
+          {!headings.some(b=>b.anchor==='selected-work')&&<h2>{tr('Selected work','Công việc tiêu biểu')}</h2>}
+          <div class="reading-children__grid">
+            {children.map(p=><ProjectTile project={p} assets={data.assets} lang={lang} hrefOverride={detailUrl(p)} />)}
+          </div>
+        </section>}
+      </article>
+    </div>
+    {(neighbors.previous||neighbors.next)&&<nav class="reading-neighbors" aria-label={tr('Continue reading','Đọc tiếp')}>
+      {navItems.map(({entry,direction,label})=>entry&&<a class:list={['neighbor',`neighbor--${direction}`]} rel={direction==='previous'?'prev':'next'} href={detailUrl(entry)}>
+        <span class="neighbor__label">{label}</span>
+        <span class="neighbor__line">{direction==='previous'&&<span aria-hidden="true" class="neighbor__arrow">←</span>}<span class="neighbor__title">{lang==='vi'?entry.title_vi:entry.title_en}</span>{direction==='next'&&<span aria-hidden="true" class="neighbor__arrow">→</span>}</span>
+      </a>)}
+    </nav>}
+  </div>
+</BaseLayout>
+<style>
+  .reading-page { min-width:0; overflow-wrap:anywhere; }
+  .reading-header { max-width:900px; margin-bottom:clamp(32px,4vw,48px); }
+  .reading-meta { display:flex; flex-wrap:wrap; align-items:baseline; gap:3px 0; font-size:12px; line-height:1.5; font-weight:500; color:var(--color-muted); margin-bottom:12px; }
+  .reading-meta span+span::before { content:'·'; margin-inline:8px; }
+  .reading-header h1 { font-size:clamp(28px,3vw,36px); line-height:1.22; letter-spacing:-.03em; text-wrap:pretty; margin:0; }
+  .reading-summary { max-width:var(--width-article); font-size:16px; color:var(--color-muted); line-height:1.7; margin:14px 0 0; }
+  .reading-facts { display:flex; flex-wrap:wrap; gap:18px 40px; margin:26px 0 0; padding-bottom:18px; border-bottom:1px solid var(--color-border); }
+  .reading-facts div { min-width:0; }
+  .reading-facts dt { font-size:12px; color:var(--color-muted); margin-bottom:3px; }
+  .reading-facts dd { font-size:14px; font-weight:500; }
+  .reading-repo { display:inline-flex; align-items:center; gap:6px; color:var(--color-muted); font-size:13px; text-decoration:none; margin-top:16px; }
+  .reading-repo:hover { color:var(--color-link); opacity:1; }
+  .reading-cover { width:100%; max-width:none; margin:0; }
+  .reading-cover button { display:block; width:100%; padding:0; border:0; border-radius:0; background:transparent; cursor:zoom-in; overflow:hidden; aspect-ratio:4/1; }
+  .reading-cover button:focus-visible { outline:var(--focus-ring); outline-offset:var(--focus-offset); }
+  .reading-cover img { display:block; width:100%; height:100%; object-fit:contain; object-position:center; }
+  .reading-cover figcaption { font-size:12px; line-height:1.5; font-style:italic; color:var(--color-muted); margin:8px var(--shell-padding) 0; }
+  .reading-layout { display:grid; grid-template-columns:minmax(0,var(--width-article)); align-items:start; gap:26px; }
+  .reading-layout--toc { grid-template-columns:minmax(0,var(--width-article)) minmax(150px,190px); column-gap:clamp(26px,4vw,44px); }
+  .reading-article { grid-column:1; grid-row:1; min-width:0; max-width:var(--width-article); }
+  .reading-toc { grid-column:2; grid-row:1; position:sticky; top:24px; min-width:0; max-height:calc(100dvh - 48px); overflow:auto; color:var(--color-muted); font-size:12px; }
+  .reading-toc summary { font-weight:600; cursor:pointer; margin-bottom:10px; }
+  .reading-toc nav { border-inline-start:1px solid var(--color-border); }
+  .reading-toc a { display:block; padding:5px 10px 5px 13px; margin-inline-start:-1px; border-inline-start:2px solid transparent; color:var(--color-muted); text-decoration:none; line-height:1.5; }
+  .reading-toc a.toc-sub { padding-inline-start:24px; }
+  .reading-toc a:hover { color:var(--color-link); opacity:1; background:var(--color-surface); }
+  .reading-toc a[aria-current="location"] { color:var(--color-link); border-inline-start-color:var(--color-link); font-weight:600; }
+  .reading-children { margin-top:24px; }
+  .reading-children h2 { margin:0 0 18px; }
+  .reading-children__grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:24px; }
+  @container(max-width:540px) { .reading-children__grid { grid-template-columns:minmax(0,1fr); } }
+  .reading-missing a { display:inline-flex; align-items:center; gap:4px; }
+  .reading-neighbors { max-width:var(--width-article); display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; border-top:1px solid var(--color-border); padding-top:16px; margin-top:48px; }
+  .neighbor { display:flex; flex-direction:column; gap:6px; padding:0; color:var(--color-text); text-decoration:none; min-width:0; }
+  .neighbor--next { grid-column:2; text-align:right; align-items:flex-end; }
+  .neighbor__label { font-size:12px; color:var(--color-muted); }
+  .neighbor__line { display:flex; align-items:baseline; gap:6px; min-width:0; font-size:15px; line-height:1.5; font-weight:500; }
+  .neighbor__title { min-width:0; }
+  .neighbor__arrow { flex:none; }
+  .neighbor:is(:hover,:focus-visible) { opacity:1; color:var(--color-link); }
+  .neighbor:is(:hover,:focus-visible) .neighbor__title { text-decoration:underline; text-underline-offset:2px; }
+  @container(max-width:760px) {
+    .reading-layout--toc { grid-template-columns:minmax(0,var(--width-article)); }
+    .reading-toc { grid-column:1; grid-row:1; position:static; max-height:none; overflow:visible; }
+    .reading-layout--toc .reading-article { grid-row:2; }
+  }
+  @container(max-width:480px) {
+    .reading-neighbors { grid-template-columns:minmax(0,1fr); gap:6px; }
+    .neighbor--next { grid-column:1; text-align:left; align-items:flex-start; }
+    .reading-facts { gap:14px 24px; }
+  }
+</style>
+<script>
+  const layout=document.querySelector<HTMLElement>('[data-reading-layout]');
+  const details=layout?.querySelector<HTMLDetailsElement>('.reading-toc details');
+  const links=Array.from(layout?.querySelectorAll<HTMLAnchorElement>('[data-toc]')??[]);
+  const sections=links.map(a=>document.getElementById(decodeURIComponent(a.hash.slice(1))));
+  let compact:boolean|undefined;
+  function syncToc(){
+    if(!layout||!details)return;
+    const next=layout.getBoundingClientRect().width<=760;
+    if(next!==compact){details.open=!next;compact=next;}
+  }
+  let frame=0;
+  function track(){
+    frame=0;
+    let active=0;
+    sections.forEach((section,i)=>{if(section&&section.getBoundingClientRect().top<=110)active=i;});
+    links.forEach((a,i)=>{if(i===active)a.setAttribute('aria-current','location');else a.removeAttribute('aria-current');});
+  }
+  function schedule(){if(!frame)frame=requestAnimationFrame(track);}
+  if(layout&&details&&links.length){
+    syncToc();track();
+    if('ResizeObserver' in window)new ResizeObserver(()=>{syncToc();schedule();}).observe(layout);
+    window.addEventListener('scroll',schedule,{passive:true});
+    window.addEventListener('resize',()=>{syncToc();schedule();},{passive:true});
+    window.addEventListener('hashchange',schedule);
+  }
+</script>

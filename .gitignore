@@ -18,3 +18,24 @@ dist/
 
 # Local cache
 .cache/
+
+# Legacy Jekyll portfolio - local archive only
+/assets/
+/_includes/
+/_layouts/
+/_projects/
+/projects/
+/_config.yml
+/index.html
+
+# Local unpublished media
+/public/cv.pdf
+/public/my-photo.jpg
+/public/media/
+
+# Internal project management documentation
+/PROJECT_CONTEXT.md
+/PROJECT_STATUS.md
+/DECISION_LOG.md
+/CHANGELOG.md
+/BACKLOG.md

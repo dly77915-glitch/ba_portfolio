@@ -1,0 +1,58 @@
+---
+/**
+ * PostRow — BL1: Research Notes Index entry.
+ */
+import { topicLabels } from '@lib/metadata.mjs';
+import type { Post } from '@lib/validation';
+
+interface Props {
+  post: Post;
+  lang?: 'en' | 'vi';
+  compact?: boolean;
+}
+
+const { post, lang = 'en', compact = false } = Astro.props;
+const summary = lang === 'vi' ? (post.summary_vi ?? post.summary_en) : post.summary_en;
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const title = lang === 'vi' ? (post.title_vi ?? post.title_en) : post.title_en;
+const topics = topicLabels(post.topics_json,compact?1:2,title);
+const href  = lang === 'vi'
+  ? `${base}vi/blog/${post.slug}/`
+  : `${base}blog/${post.slug}/`;
+
+function fmt(d: string) {
+  const [y, m, day] = d.split('-');
+  const ms = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  if (lang === 'vi' && m) return day && !compact ? `${day}/${m}/${y}` : `Th${Number(m)} ${y}`;
+  if (compact && m) return `${ms[parseInt(m,10)-1] ?? m} ${y}`;
+  if (m && day) return `${ms[parseInt(m,10)-1] ?? m} ${day}, ${y}`;
+  if (m) return `${ms[parseInt(m,10)-1] ?? m} ${y}`;
+  return y ?? d;
+}
+---
+
+<article class:list={["post-row", {"post-row--compact":compact}]}>
+  <a href={href} class="post-row__link">
+    <time class="post-row__date" datetime={post.published_date}>{fmt(post.published_date)}</time>
+    <div class="post-row__body">
+      <h3 class="post-row__title">{title}</h3>
+      {!compact && summary && <p class="post-row__summary">{summary}</p>}
+      {topics.length > 0 && <p class="post-row__topic">{topics.join(' · ')}</p>}
+    </div>
+  </a>
+</article>
+<style>
+  .post-row { min-width:0; }
+  .post-row__link { display:grid; grid-template-columns:112px minmax(0,1fr); align-items:baseline; gap:8px 20px; margin-block:3px; padding:18px 16px; color:inherit; text-decoration:none; border-radius:var(--radius-md); transition:background-color var(--transition-ui); }
+  .post-row__link:is(:hover,:focus-visible) { opacity:1; background:var(--color-surface); }
+  .post-row__link:is(:hover,:focus-visible) .post-row__title { color:var(--color-link); }
+  .post-row__date { font-size:13px; line-height:1.45; color:var(--color-muted); font-variant-numeric:tabular-nums; }
+  .post-row__body { min-width:0; overflow-wrap:anywhere; }
+  .post-row__title { font:600 15px/1.45 var(--font-primary); margin:0; color:var(--color-text); }
+  .post-row__summary { font-size:13px; line-height:1.6; color:var(--color-muted); margin:5px 0 0; }
+  .post-row__topic { font-size:12px; line-height:1.5; color:var(--color-muted); margin:5px 0 0; }
+  .post-row--compact .post-row__link { grid-template-columns:96px minmax(0,1fr); padding:12px 16px; }
+  .post-row--compact + .post-row--compact { border-top:1px solid var(--color-border); }
+  .post-row--compact .post-row__title { font-size:14px; }
+  @container(max-width:400px) { .post-row__link,.post-row--compact .post-row__link { grid-template-columns:minmax(0,1fr); gap:5px; } }
+</style>

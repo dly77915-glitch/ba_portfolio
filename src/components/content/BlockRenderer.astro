@@ -1,0 +1,145 @@
+---
+import type { Block, Asset, Locale } from '@lib/validation';
+import { markdown, safeUrl } from '@lib/markdown';
+import { isFixture } from '@lib/content';
+import { youtubeEmbedUrl } from '@lib/contract.mjs';
+interface Props { blocks: Block[]; assets: Asset[]; lang: Locale; autoplayVideoId?: string }
+const { blocks, assets, lang, autoplayVideoId } = Astro.props;
+const label=lang==='vi'?'Phóng to ảnh':'Enlarge image';
+const strings=(v:unknown):string[]=>Array.isArray(v)?v.filter((x):x is string=>typeof x==='string'):[];
+// Arrange frames and caption tracks separately. No caption can change a frame's row height.
+// A 16:9 layout cell is geometry only: the actual image retains its proportions (contain).
+function galleryPlan(layout:unknown, captions:boolean[], compact:boolean){
+  const count=captions.length;
+  const left=layout==='featured-left'&&!compact;
+  const top=layout==='featured-top'||(layout==='featured-left'&&compact);
+  const columns=left?(count===5?4:3):top?(compact&&count===5?2:count-1):compact?2:layout==='row'?Math.min(count,5):count===2||count===4?2:3;
+  const placements=captions.map((_,i)=>{
+    if(left){
+      const small=columns-2;
+      return i===0?{row:0,last:Math.ceil((count-1)/small)-1,col:1,span:2}:{row:Math.floor((i-1)/small),last:Math.floor((i-1)/small),col:3+(i-1)%small,span:1};
+    }
+    if(top&&i===0)return {row:0,last:0,col:1,span:columns};
+    const index=top?i-1:i;
+    const row=Math.floor(index/columns)+(top?1:0);
+    return {row,last:row,col:index%columns+1,span:1};
+  });
+  const rowCount=Math.max(0,...placements.map(p=>p.last))+1;
+  const frameLines:number[]=[],captionLines:(number|null)[]=[],tracks:string[]=[];
+  for(let r=0;r<rowCount;r++){
+    if(r>0)tracks.push('4px');
+    frameLines.push(tracks.length+1);
+    tracks.push(top&&r===0?'calc(100cqw * 0.5625)':`calc((100cqw - ${4*(columns-1)}px) / ${columns} * 0.5625)`);
+    const hasCaption=placements.some((p,i)=>p.last===r&&captions[i]);
+    captionLines.push(hasCaption?tracks.length+1:null);
+    if(hasCaption)tracks.push('auto');
+  }
+  return {columns,rows:tracks.join(' '),items:placements.map(p=>{
+    const start=frameLines[p.row], end=frameLines[p.last];
+    const caption=captionLines[p.last];
+    if(start===undefined||end===undefined||caption===undefined)throw new Error('Invalid gallery track placement');
+    return {column:`${p.col} / span ${p.span}`,frame:`${start} / ${end+1}`,caption};
+  })};
+}
+---
+<div class="reading-blocks">
+{blocks.map(b=>{
+  const asset=assets.find(a=>a.id===b.asset_id && a.status==='published');
+  // Only locally generated PNG fixture images are allowed as data URLs in dev.
+  const preview=isFixture&&asset?.kind==='image'&&/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(asset.public_url);
+  const media=preview?asset?.public_url:safeUrl(asset?.public_url);
+  const href=asset?.kind==='pdf'||asset?.kind==='file'?null:safeUrl(b.url) ?? safeUrl(asset?.public_url);
+  // Explicit document delivery is deferred. This is presentation, not a publication gate.
+  if(b.type==='document') return null;
+  const alt=(lang==='vi'?asset?.alt_vi:asset?.alt_en) ?? asset?.alt_en ?? '';
+  const caption=(lang==='vi'?asset?.caption_vi:asset?.caption_en) ?? '';
+  const embed=b.type==='video'&&asset?.kind==='video'?youtubeEmbedUrl(asset.public_url):null;
+  const autoplay=b.type==='video'&&b.id===autoplayVideoId;
+  const embedSrc=embed&&autoplay?`${embed}?autoplay=1&playsinline=1`:embed;
+  const videoTitle=alt||caption||(lang==='vi'?'Video minh họa':'Video demonstration');
+  const payload=b.payload_json ?? {};
+  const galleryItems=b.type==='gallery'?strings(payload.asset_ids).flatMap((id,i)=>{
+    const image=assets.find(a=>a.id===id&&a.status==='published'&&a.kind==='image');
+    if(!image)return [];
+    const fixtureImage=isFixture&&/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(image.public_url);
+    const src=fixtureImage?image.public_url:safeUrl(image.public_url);
+    if(!src)return [];
+    const alt=(lang==='vi'?image.alt_vi:image.alt_en)??image.alt_en??'';
+    const caption=(lang==='vi'?image.caption_vi:image.caption_en)??'';
+    const mode=payload.caption_mode;
+    const showCaption=mode===undefined||mode==='individual'||(mode==='selected'&&strings(payload.caption_asset_ids).includes(id));
+    return [{image,src,alt,caption,visibleCaption:showCaption?caption:'',key:`${b.id}:${i}`}];
+  }):[];
+  const galleryLayout=payload.layout;
+  const galleryCount=galleryItems.length;
+  const desktop=galleryCount?galleryPlan(galleryLayout,galleryItems.map(x=>Boolean(x.visibleCaption)),false):null;
+  const compact=galleryCount?galleryPlan(galleryLayout,galleryItems.map(x=>Boolean(x.visibleCaption)),true):null;
+  const groupCaption=payload.caption_mode===undefined||payload.caption_mode==='shared'?b.text:null;
+  const headers=strings(payload.headers);
+  const rows=Array.isArray(payload.rows)?payload.rows.map(strings):[];
+  return (
+    <>
+      {b.type==='heading' && (b.heading_level===3?<h3 id={b.anchor??b.id}>{b.text}</h3>:<h2 id={b.anchor??b.id}>{b.text}</h2>)}
+      {b.type==='markdown' && <div class="prose" set:html={markdown(b.text??'')} />}
+      {(b.type==='image'||b.type==='gif') && media && <figure class="reading-figure"><button type="button" class="reading-image" aria-label={label} data-lightbox={b.id} data-src={media} data-alt={alt} data-caption={caption}><img src={media} alt={alt} loading="lazy" decoding="async" width={asset?.width??undefined} height={asset?.height??undefined}/></button>{caption&&<figcaption>{caption}</figcaption>}</figure>}
+      {b.type==='gallery' && desktop && compact && <figure class="reading-figure reading-gallery">
+        <div class="reading-gallery__grid" style={`--gallery-columns:${desktop.columns};--gallery-rows:${desktop.rows};--gallery-compact-columns:${compact.columns};--gallery-compact-rows:${compact.rows}`}>
+          {galleryItems.map(({image,src,alt,caption,visibleCaption,key},i)=>{
+            const d=desktop.items[i], c=compact.items[i];
+            if(!d||!c)throw new Error('Missing gallery item placement');
+            const placement=`--gallery-column:${d.column};--gallery-compact-column:${c.column};`;
+            const captionId=`gallery-caption-${key}`;
+            return <>
+              <button type="button" class="reading-image reading-gallery__frame" style={`${placement}--gallery-row:${d.frame};--gallery-compact-row:${c.frame}`} aria-label={label} aria-describedby={visibleCaption?captionId:undefined} data-lightbox={key} data-src={src} data-alt={alt} data-caption={caption||b.text||''}><img src={src} alt={alt} loading="lazy" decoding="async" width={image.width??undefined} height={image.height??undefined}/></button>
+              {visibleCaption&&<div class="reading-gallery__caption" id={captionId} style={`${placement}--gallery-row:${d.caption};--gallery-compact-row:${c.caption}`}>{visibleCaption}</div>}
+            </>;
+          })}
+        </div>
+        {groupCaption&&<figcaption>{groupCaption}</figcaption>}
+      </figure>}
+      {b.type==='video' && media && <figure class="reading-figure">{embed?<iframe class="reading-video-embed" src={embedSrc} title={videoTitle} loading={autoplay?'eager':'lazy'} referrerpolicy="strict-origin-when-cross-origin" allow={autoplay?'autoplay; encrypted-media; picture-in-picture; fullscreen':'encrypted-media; picture-in-picture; fullscreen'} allowfullscreen></iframe>:<video src={media} controls preload={autoplay?'auto':'none'} autoplay={autoplay} playsinline aria-label={videoTitle}></video>}{caption&&<figcaption>{caption}</figcaption>}</figure>}
+      {b.type==='table' && headers.length>0 && <div class="reading-table" tabindex="0" role="region" aria-label={lang==='vi'?'Bảng dữ liệu':'Data table'}><table><thead><tr>{headers.map(h=><th scope="col">{h}</th>)}</tr></thead><tbody>{rows.map(r=><tr>{r.map(c=><td>{c}</td>)}</tr>)}</tbody></table></div>}
+      {b.type==='code' && <pre><code>{b.text}</code></pre>}
+      {b.type==='link' && href && <p><a href={href} target="_blank" rel="noopener noreferrer">{b.text??(lang==='vi'?'Liên kết':'Link')} ↗</a></p>}
+      {b.type==='quote' && <blockquote>{b.text}{href&&<p><a href={href} rel="noopener noreferrer">{lang==='vi'?'Nguồn':'Source'}</a></p>}</blockquote>}
+      {b.type==='metric' && <p><strong>{typeof payload.value==='string'?payload.value:''}</strong> {b.text} {typeof payload.context==='string'?payload.context:''}</p>}
+    </>
+  );
+})}
+</div>
+<style>
+  .reading-blocks { overflow-wrap:anywhere; font-size:15.5px; line-height:1.7; min-width:0; }
+  .reading-blocks h2 { margin:44px 0 14px; scroll-margin-top:28px; font-size:clamp(22px,2vw,26px); }
+  .reading-blocks h3 { margin:28px 0 10px; scroll-margin-top:28px; font-size:19px; font-weight:600; }
+  .reading-blocks > :first-child { margin-top:0; }
+  .reading-blocks p,.reading-blocks :global(.prose p),.reading-blocks :global(.prose ul),.reading-blocks :global(.prose ol) { margin:0 0 14px; }
+  .reading-blocks :global(.prose li+li) { margin-top:6px; }
+  .reading-blocks :global(.prose :not(pre)>code) { background:var(--color-surface); padding:2px 4px; border-radius:4px; }
+  .reading-figure { margin:24px 0; max-width:100%; }
+  .reading-image { display:block; width:fit-content; max-width:100%; border:0; background:transparent; padding:0; cursor:zoom-in; border-radius:0; overflow:hidden; }
+  .reading-image:focus-visible { outline:var(--focus-ring); outline-offset:var(--focus-offset); }
+  .reading-image img { display:block; max-width:100%; width:auto; height:auto; object-fit:contain; }
+  /* Only gallery frames change; the existing standalone reading image rules stay intact. */
+  .reading-gallery { container-type:inline-size; }
+  .reading-gallery__grid { display:grid; grid-template-columns:repeat(var(--gallery-columns),minmax(0,1fr)); grid-template-rows:var(--gallery-rows); column-gap:4px; row-gap:0; align-items:stretch; }
+  .reading-gallery__grid > * { grid-column:var(--gallery-column); grid-row:var(--gallery-row); min-width:0; min-height:0; }
+  .reading-gallery__frame { display:grid; place-items:center; width:100%; height:100%; }
+  .reading-gallery__frame img { width:100%; height:100%; object-fit:contain; }
+  @container(max-width:480px) {
+    .reading-gallery__grid { grid-template-columns:repeat(var(--gallery-compact-columns),minmax(0,1fr)); grid-template-rows:var(--gallery-compact-rows); }
+    .reading-gallery__grid > * { grid-column:var(--gallery-compact-column); grid-row:var(--gallery-compact-row); }
+  }
+  .reading-figure video { display:block; width:100%; height:auto; background:#18181B; border-radius:var(--radius-md); }
+  .reading-video-embed { display:block; width:100%; aspect-ratio:16/9; height:auto; border:0; background:#18181B; border-radius:var(--radius-md); }
+  figcaption,.reading-gallery__caption { font-size:12px; line-height:1.5; font-style:italic; color:var(--color-muted); margin-top:8px; }
+  .reading-table { overflow-x:auto; max-width:100%; margin:24px 0; }
+  table { border-collapse:collapse; width:100%; min-width:320px; font-size:13px; line-height:1.6; }
+  th,td { padding:12px; border-bottom:1px solid var(--color-border); text-align:left; vertical-align:top; overflow-wrap:normal; }
+  th { font-weight:600; color:var(--color-muted); border-bottom:1px solid var(--color-muted); background:transparent; }
+  tbody tr:last-child td { border-bottom:0; }
+  blockquote { border-inline-start:2px solid var(--color-border); padding:10px 16px; margin:22px 0; color:var(--color-muted); white-space:pre-line; }
+  blockquote p { margin:6px 0 0; font-size:13px; }
+  pre { margin:22px 0; max-width:100%; }
+  pre code { font-size:inherit; }
+  @media(max-width:767px) { .reading-blocks h2,.reading-blocks h3 { scroll-margin-top:96px; } }
+</style>

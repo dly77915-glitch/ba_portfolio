@@ -1,0 +1,117 @@
+---
+/**
+ * Blog listing — EN. BL1 chronological index with empty state.
+ */
+import { metadataLabel } from '@lib/metadata.mjs';
+import BaseLayout from '@layouts/BaseLayout.astro';
+import PostRow from '@components/blog/PostRow.astro';
+import Icon from '@components/ui/Icon.astro';
+import { loadContent } from '@lib/content';
+import { sortPosts } from '@lib/reading-navigation';
+
+interface Props { lang: 'en' | 'vi' }
+const { lang } = Astro.props;
+const tr = (en:string, vi:string) => lang === 'vi' ? vi : en;
+const data = await loadContent();
+const { posts } = data;
+
+const sorted = sortPosts(posts);
+
+const years = [...new Set(sorted.map(p => p.published_date.slice(0,4)))];
+const topics = [...new Set(sorted.flatMap(p => p.topics_json))];
+---
+
+<BaseLayout
+  title={tr("Blog","Blog")}
+  description={tr("Research notes","Ghi chú nghiên cứu")}
+  lang={lang}
+>
+  <section class="section" aria-labelledby="blog-heading">
+    <h1 id="blog-heading" class="page-title">{'Blog'}</h1>
+
+    {sorted.length === 0 ? (
+      <div class="empty-state" role="status">
+        {tr('No published articles yet.','Chưa có bài viết được công bố.')}
+      </div>
+    ) : (
+      <>
+        <div class="archive-toolbar">
+          <div class="archive-toolbar__line">
+            <div class="archive-search">
+              <span class="archive-search__icon"><Icon name="search" size={16}/></span>
+              <input type="search" id="blog-search" class="form-input" placeholder={tr('Search notes…','Tìm bài viết…')} aria-label={tr('Search notes','Tìm bài viết')} autocomplete="off" />
+            </div>
+            {topics.length > 0 && <div class="archive-topic">
+              <select class="form-input" id="blog-topic" aria-label={tr('Filter by topic','Lọc theo chủ đề')}><option value="">{tr('All topics','Tất cả chủ đề')}</option>{topics.map(topic=><option value={topic}>{metadataLabel(topic)}</option>)}</select>
+              <span class="archive-topic__icon"><Icon name="chevron-down" size={14}/></span>
+            </div>}
+            <div class="archive-toolbar__status">
+              <button class="archive-toolbar__reset" id="blog-reset" type="button" hidden>{tr('Clear filters','Xóa bộ lọc')}</button>
+              <p class="archive-toolbar__count text-meta" id="blog-count" aria-live="polite" aria-atomic="true">{sorted.length} {tr(sorted.length === 1 ? 'note' : 'notes','bài viết')}</p>
+            </div>
+          </div>
+        </div>
+        <div id="blog-list" class="post-list">
+          {years.map(year=><section class="blog-year" aria-labelledby={`year-${year}`}>
+            <h2 id={`year-${year}`} class="blog-year__heading">{year}</h2>
+            {sorted.filter(p=>p.published_date.slice(0,4)===year).map(p=>(
+              <div class="post-row-wrap" data-title={[p.title_en,p.title_vi??'',p.summary_en,p.summary_vi??''].join(' ').toLowerCase()} data-topics={[...p.topics_json,...p.topics_json.map(metadataLabel)].join(' ').toLowerCase()} data-topic-values={JSON.stringify(p.topics_json)}>
+                <PostRow post={p} lang={lang} />
+              </div>
+            ))}
+          </section>)}
+        </div>
+        <div class="empty-state" id="blog-empty" hidden>{tr('No notes match your search.','Không tìm thấy bài viết phù hợp.')}</div>
+      </>
+    )}
+  </section>
+</BaseLayout>
+
+<style>
+  .page-title { margin-block-end:24px; }
+  .blog-year + .blog-year { margin-top:28px; }
+  .blog-year__heading { font:600 12px/1.5 var(--font-primary); letter-spacing:.04em; color:var(--color-muted); margin-bottom:6px; }
+  .post-row-wrap:not([hidden]) ~ .post-row-wrap:not([hidden]) { border-top:1px solid var(--color-border); }
+</style>
+
+<script>
+  const searchEl  = document.getElementById('blog-search') as HTMLInputElement | null;
+  const listEl    = document.getElementById('blog-list') as HTMLElement | null;
+  const countEl   = document.getElementById('blog-count') as HTMLElement | null;
+  const emptyEl   = document.getElementById('blog-empty') as HTMLElement | null;
+  const resetBtn  = document.getElementById('blog-reset') as HTMLButtonElement | null;
+  const topicSelect = document.getElementById('blog-topic') as HTMLSelectElement | null;
+  const groups = document.querySelectorAll<HTMLElement>('.blog-year');
+  const rows      = document.querySelectorAll<HTMLElement>('.post-row-wrap');
+
+  let curTopic = '';
+  let curSearch = '';
+
+  function filter() {
+    let visible = 0;
+    rows.forEach(row => {
+      const q = curSearch.trim().toLowerCase();
+      const topicMatch = curTopic === '' || (JSON.parse(row.dataset.topicValues??'[]') as string[]).includes(curTopic);
+      const textMatch  = !q || (row.dataset['title'] ?? '').includes(q) || (row.dataset['topics'] ?? '').includes(q);
+      const show = topicMatch && textMatch;
+      row.hidden = !show;
+      if (show) visible++;
+    });
+    if (countEl) countEl.textContent = document.documentElement.lang === 'vi' ? `${visible} bài viết` : `${visible} note${visible !== 1 ? 's' : ''}`;
+    if (emptyEl) emptyEl.hidden = visible > 0;
+    if (listEl) listEl.hidden = visible === 0;
+    groups.forEach(group => { group.hidden = !group.querySelector('.post-row-wrap:not([hidden])'); });
+    if (resetBtn) resetBtn.hidden = !curSearch.trim() && !curTopic;
+  }
+
+  searchEl?.addEventListener('input', () => { curSearch = searchEl.value; filter(); });
+
+  topicSelect?.addEventListener('change', () => { curTopic = topicSelect.value; filter(); });
+  resetBtn?.addEventListener('click', () => {
+    curSearch = ''; curTopic = '';
+    if (searchEl) searchEl.value = '';
+    if (topicSelect) topicSelect.value = '';
+    filter();
+    searchEl?.focus();
+  });
+</script>
