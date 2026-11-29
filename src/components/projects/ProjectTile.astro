@@ -1,0 +1,75 @@
+---
+/**
+ * ProjectTile — D: clickable project tile.
+ * Used on Home (featured) and Projects listing page.
+ */
+import { projectMetadata } from '@lib/metadata.mjs';
+import type { Project, Asset } from '@lib/validation';
+
+interface Props {
+  project: Project;
+  compact?: boolean;
+  hrefOverride?: string;
+  assets: Asset[];
+  lang?: 'en' | 'vi';
+}
+
+const { project, assets, lang = 'en', compact = false, hrefOverride } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+
+const title   = lang === 'vi' ? (project.title_vi ?? project.title_en) : project.title_en;
+const summary = lang === 'vi' ? (project.summary_vi ?? project.summary_en) : project.summary_en;
+const thumb   = project.thumbnail_asset_id ? assets.find(a => a.id === project.thumbnail_asset_id) ?? null : null;
+const tags = projectMetadata(project,compact?'home':'listing',lang);
+const href = hrefOverride ?? (lang === 'vi'
+  ? `${base}vi/projects/${project.slug}/`
+  : `${base}projects/${project.slug}/`);
+---
+
+<article class:list={["project-tile", {"project-tile--compact":compact}]}>
+  <a href={href} class="project-tile__link" aria-label={title}>
+    <div class="project-tile__thumb" aria-hidden="true">
+      {thumb ? (
+        <img
+          src={thumb.public_url}
+          alt=""
+          class="project-tile__img"
+          loading="lazy"
+          decoding="async"
+        />
+      ) : (
+        <span class="project-tile__no-thumb">
+          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>
+          </svg>
+        </span>
+      )}
+    </div>
+    <div class="project-tile__body">
+      <h3 class="project-tile__title">{title}</h3>
+      <p class="project-tile__summary text-muted">{summary}</p>
+      <div class="project-tile__meta text-meta">
+        {tags.map(tag => <span>{tag}</span>)}
+      </div>
+    </div>
+  </a>
+</article>
+
+<style>
+.project-tile { min-width:0; background:transparent; }
+  .project-tile__link { display:flex;flex-direction:column;text-decoration:none;color:inherit; }
+  .project-tile__link:hover { opacity:1; }
+  .project-tile__link:hover .project-tile__title { color:var(--color-link); }
+  .project-tile__thumb { aspect-ratio:16/9; border-radius:var(--radius-media); overflow:hidden; background:transparent; border:0; }
+  .project-tile__img { display:block; width:100%;height:100%;object-fit:cover; }
+  .project-tile__no-thumb { width:100%;height:100%;display:grid;place-items:center;color:var(--color-muted);background:var(--color-surface); }
+  .project-tile__body { padding-top:11px;display:flex;flex-direction:column;gap:6px; }
+  .project-tile__title { font-family:var(--font-primary); font-size:15px;font-weight:600;line-height:1.45;margin:0;overflow-wrap:anywhere; }
+  .project-tile__summary { font-size:13px;line-height:1.6; margin:0; display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere; }
+  .project-tile__meta { display:flex;flex-wrap:wrap;gap:3px 0; font-size:11px;line-height:1.5;overflow-wrap:anywhere; }
+  .project-tile__meta span+span::before {content:'·';margin:0 6px;}
+
+  .project-tile__meta span { display:inline-flex; align-items:baseline; min-width:0; max-width:100%; overflow-wrap:anywhere; }
+  .project-tile__meta span+span::before { flex:none; }
+
+</style>

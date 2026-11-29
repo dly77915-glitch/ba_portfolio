@@ -1,0 +1,23 @@
+---
+/**
+ * Icon — inline Lucide-style SVG.
+ * Usage: <Icon name="home" size={16} class="icon" />
+ */
+import { getIconSvg } from '@lib/icons';
+import type { IconName } from '@lib/icons';
+
+interface Props {
+  name: IconName;
+  size?: number;
+  class?: string;
+  label?: string; // aria-label for meaningful icons
+}
+
+const { name, size = 16, class: cls = '', label } = Astro.props;
+const svg = getIconSvg(name, size, cls);
+---
+
+{label
+  ? <span class="ui-icon" role="img" aria-label={label} set:html={svg} />
+  : <span class="ui-icon" aria-hidden="true" set:html={svg} />
+}

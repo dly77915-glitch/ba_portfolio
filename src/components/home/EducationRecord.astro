@@ -1,0 +1,88 @@
+---
+/**
+ * EducationRecord — ED1: Academic Record.
+ * Institution, program, date range; institution logo when available.
+ */
+import type { Education, Asset } from '@lib/validation';
+
+interface Props {
+  items: Education[];
+  assets: Asset[];
+  lang?: 'en' | 'vi';
+}
+
+const { items, assets, lang = 'en' } = Astro.props;
+const sorted = [...items].sort((a, b) => a.order - b.order);
+
+function findAsset(id: string | null) {
+  return id ? assets.find(a => a.id === id) ?? null : null;
+}
+
+function formatDate(d: string | null) {
+  if (!d) return '';
+  const [y,m] = d.split('-');
+  if (!m) return y ?? '';
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  return lang === 'vi' ? `Th${Number(m)} ${y}` : `${months[Number(m)-1] ?? m} ${y}`;
+}
+---
+
+<section class="section" aria-labelledby="edu-heading">
+  <h2 id="edu-heading" class="section-heading">
+    {lang === 'vi' ? 'Học vấn' : 'Education'}
+  </h2>
+
+  {sorted.length === 0 ? (
+    <p class="text-muted">{lang === 'vi' ? 'Chưa có thông tin học vấn.' : 'No education entries.'}</p>
+  ) : (
+    <ul class="edu-list" role="list">
+      {sorted.map(item => {
+        const logo = findAsset(item.logo_asset_id);
+        const institution = lang === 'vi' ? item.institution_vi : item.institution_en;
+        const program     = lang === 'vi' ? item.program_vi     : item.program_en;
+        const startY = formatDate(item.start_date);
+        const endY   = item.expected && item.end_date
+          ? (lang === 'vi' ? `Dự kiến ${formatDate(item.end_date)}` : `Expected ${formatDate(item.end_date)}`)
+          : (item.end_date ? formatDate(item.end_date) : (lang === 'vi' ? 'Hiện tại' : 'Present'));
+        return (
+          <li class="edu-item">
+            {logo ? (
+              <img
+                src={logo.public_url}
+                alt={lang === 'vi' ? (logo.alt_vi ?? logo.alt_en ?? institution) : (logo.alt_en ?? institution)}
+                class="edu-logo"
+                width="36"
+                height="36"
+                loading="lazy"
+                decoding="async"
+              />
+            ) : (
+              <span class="edu-logo-fallback" aria-hidden="true">
+                {institution.charAt(0)}
+              </span>
+            )}
+            <div class="edu-body">
+              <div class="edu-institution">{institution}</div>
+              <div class="edu-program text-muted">{program}</div>
+            </div>
+            <div class="edu-date text-meta">{startY}{endY ? ` – ${endY}` : ''}</div>
+          </li>
+        );
+      })}
+    </ul>
+  )}
+</section>
+
+<style>
+.edu-list { list-style:none; padding:0; display:flex; flex-direction:column; gap:14px; }
+  .edu-item { display:grid; grid-template-columns:var(--size-org-logo) minmax(0,1fr) auto; align-items:center; gap:4px 12px; }
+  .edu-logo,.edu-logo-fallback { width:var(--size-org-logo);height:var(--size-org-logo);object-fit:contain;border:0;border-radius:var(--radius-sm); }
+  .edu-logo { background:transparent; }
+  .edu-logo-fallback { background:var(--color-surface); }
+  .edu-logo-fallback { display:grid;place-items:center;color:var(--color-muted);font-size:13px;font-weight:600; }
+  .edu-body { min-width:0; display:flex; flex-direction:column; gap:2px; overflow-wrap:anywhere; }
+  .edu-institution { font-weight:600;font-size:14px;line-height:1.4; }
+  .edu-program { font-size:13px;line-height:1.5; }
+  .edu-date { text-align:right;font-variant-numeric:tabular-nums; }
+  @container(max-width:520px) { .edu-item {grid-template-columns:var(--size-org-logo) minmax(0,1fr);} .edu-logo,.edu-logo-fallback {grid-row:span 2;} .edu-date {grid-column:2;text-align:left;} }
+</style>

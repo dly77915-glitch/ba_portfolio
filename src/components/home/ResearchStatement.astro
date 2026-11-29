@@ -1,0 +1,87 @@
+---
+/**
+ * ResearchStatement — C: intro heading + profile rail.
+ */
+import type { Profile } from '@lib/validation';
+import type { Asset } from '@lib/validation';
+import Icon from '@components/ui/Icon.astro';
+import { resolveCta } from '@lib/contract.mjs';
+import { BASE } from '@lib/urls';
+
+interface Props {
+  profile: Profile;
+  portrait: Asset | null;
+  lang?: 'en' | 'vi';
+}
+
+const { profile, portrait, lang = 'en' } = Astro.props;
+
+const name    = lang === 'vi' ? profile.name_vi    : profile.name_en;
+const headline = lang === 'vi' ? profile.headline_vi ?? profile.headline_en : profile.headline_en;
+const interests = lang === 'vi' ? profile.interests_vi : profile.interests_en;
+const role = lang === 'vi' ? profile.role_vi : profile.role_en;
+const affiliation = lang === 'vi' ? profile.affiliation_vi : profile.affiliation_en;
+const bio      = lang === 'vi' ? profile.bio_vi    ?? profile.bio_en    : profile.bio_en;
+const primaryLabel = lang === 'vi' ? profile.primary_cta_label_vi : profile.primary_cta_label_en;
+const secondaryLabel = lang === 'vi' ? profile.secondary_cta_label_vi : profile.secondary_cta_label_en;
+const primaryHref = resolveCta(profile.primary_cta_url, lang, BASE);
+const secondaryHref = resolveCta(profile.secondary_cta_url, lang, BASE);
+---
+
+<section class="research-statement section" aria-labelledby="research-heading">
+  <div class="rs__layout">
+    <!-- Left: text -->
+    <div class="rs__text">
+      <h1 id="research-heading" class="rs__name">{headline ?? name}</h1>
+      {bio && <p class="rs__bio rs__bio--formatted">{bio}</p>}
+      {interests && <p class="rs__interests"><strong>{lang === 'vi' ? 'Mối quan tâm: ' : 'Interests & focus areas: '}</strong>{interests}</p>}
+
+      {(primaryLabel && primaryHref || secondaryLabel && secondaryHref) && <div class="rs__cta">
+        {primaryLabel && primaryHref && <a class="rs__cta-link rs__cta-primary" href={primaryHref}>{primaryLabel}<Icon name="chevron-right" size={15}/></a>}
+        {secondaryLabel && secondaryHref && <a class="rs__cta-link rs__cta-secondary" href={secondaryHref}>{secondaryLabel}<Icon name="external-link" size={14}/></a>}
+      </div>}
+    </div>
+
+    <!-- Right: portrait -->
+    <aside class="rs__portrait-wrap">
+        {portrait ? (
+        <img
+          src={portrait.public_url}
+          alt={lang === 'vi' ? (portrait.alt_vi ?? portrait.alt_en ?? '') : (portrait.alt_en ?? '')}
+          class="rs__portrait"
+          loading="eager"
+          decoding="async"
+          width="136"
+          height="136"
+        />
+        ) : <span class="rs__portrait asset-fallback">{name.charAt(0)}</span>}
+        <strong>{name}</strong>
+        <span class="text-meta">{role}</span>
+        <span class="text-meta">{affiliation}</span>
+      </aside>
+  </div>
+</section>
+
+<style>
+.research-statement { border:0; padding:0; }
+  .rs__layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(124px, 22%); gap:clamp(24px,5cqw,54px); align-items:start; }
+  .rs__text { min-width:0; display:flex; flex-direction:column; gap:16px; }
+  .rs__name { font-size:clamp(28px,3.4vw,36px); line-height:1.22; letter-spacing:-.035em; text-wrap:initial; overflow-wrap:anywhere; }
+  .rs__bio { max-width:68ch; color:var(--color-text); font-size:15px; line-height:1.75; margin:0; }
+  .rs__bio--formatted { white-space:pre-line; overflow-wrap:anywhere; }
+  .rs__interests { color:var(--color-muted); font-size:12px; line-height:1.6; margin:0; overflow-wrap:anywhere; }
+  .rs__interests strong { text-transform:uppercase; font-weight:600; letter-spacing:.035em; }
+  .rs__portrait-wrap { display:flex; flex-direction:column; align-items:flex-start; gap:4px; min-width:0; overflow-wrap:anywhere; }
+  .rs__portrait { width:min(136px,100%); height:auto; aspect-ratio:1; object-fit:cover; border-radius:var(--radius-media); border:0; }
+  img.rs__portrait { background:transparent; }
+  .rs__portrait.asset-fallback { font-size:30px; }
+  .rs__portrait-wrap strong { margin-top:9px; font-size:14px; font-weight:600; }
+  .rs__portrait-wrap .text-meta { line-height:1.5; }
+  .rs__cta { display:flex; flex-wrap:wrap; gap:10px; margin-top:6px; }
+  .rs__cta-link { display:inline-flex; align-items:center; gap:8px; padding:8px 14px; min-height:40px; font-size:13px; font-weight:500; border:1px solid var(--color-link); border-radius:var(--radius-md); text-decoration:none; overflow-wrap:anywhere; max-width:100%; }
+  .rs__cta-primary { background:var(--color-link); color:var(--color-paper); }
+  .rs__cta-secondary { color:var(--color-text); background:var(--color-paper); border-color:var(--color-border); }
+  .rs__cta-link:hover { opacity:.85; }
+  .rs__cta-link :global(svg) { flex-shrink:0; }
+  @container(max-width:600px) { .rs__layout {grid-template-columns:minmax(0,1fr); gap:24px;} .rs__portrait-wrap {display:grid;grid-template-columns:80px minmax(0,1fr); column-gap:12px; align-content:start;} .rs__portrait {grid-row:span 3; width:80px;} .rs__portrait-wrap strong {margin-top:0;} }
+</style>

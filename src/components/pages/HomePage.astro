@@ -1,0 +1,124 @@
+---
+/**
+ * Shared EN/VI Home — Editorial V5.
+ * Intro, featured projects, experience, education, credentials, notes, footer.
+ */
+import BaseLayout from '@layouts/BaseLayout.astro';
+import ResearchStatement from '@components/home/ResearchStatement.astro';
+import ExperienceTimeline from '@components/home/ExperienceTimeline.astro';
+import EducationRecord from '@components/home/EducationRecord.astro';
+import ProjectTile from '@components/projects/ProjectTile.astro';
+import CredentialCard from '@components/credentials/CredentialCard.astro';
+import PostRow from '@components/blog/PostRow.astro';
+import Lightbox from '@components/ui/Lightbox.astro';
+import Icon from '@components/ui/Icon.astro';
+import { loadContent } from '@lib/content';
+
+interface Props { lang: 'en' | 'vi' }
+const { lang } = Astro.props;
+const tr = (en:string, vi:string) => lang === 'vi' ? vi : en;
+const data = await loadContent();
+const { profile, experience, education, projects, credentials, posts, assets } = data;
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/') + (lang === 'vi' ? 'vi/' : '');
+
+// Featured projects sorted by featured_order
+const featuredProjects = projects
+  .filter(p => p.featured && !p.parent_project_id)
+  .sort((a, b) => (a.featured_order ?? 99) - (b.featured_order ?? 99)).slice(0, 6);
+
+// Featured credentials sorted by featured_order
+const featuredCreds = credentials
+  .filter(c => c.featured)
+  .sort((a, b) => (a.featured_order ?? 99) - (b.featured_order ?? 99));
+
+// Latest 3 published posts
+const recentPosts = [...posts].sort((a, b) =>
+  b.published_date.localeCompare(a.published_date)).slice(0, 3);
+
+const portrait = profile?.portrait_asset_id
+  ? assets.find(a => a.id === profile.portrait_asset_id) ?? null
+  : null;
+---
+
+<BaseLayout
+  title={tr("Home","Trang chủ")}
+  description={(lang === 'vi' ? profile?.bio_vi : profile?.bio_en) ?? ''}
+  lang={lang}
+>
+  <Lightbox lang={lang} />
+  <div class="home-page">
+
+  {profile ? (
+    <ResearchStatement profile={profile} portrait={portrait} lang={lang} />
+  ) : (
+    <section class="section"><h1>BA Portfolio</h1></section>
+  )}
+
+  <!-- D: Featured Projects -->
+  {featuredProjects.length > 0 && (
+    <section class="section" aria-labelledby="projects-home-heading">
+      <div class="section-heading-row">
+        <h2 id="projects-home-heading" class="section-heading">{tr('Selected Projects','Dự án nổi bật')}</h2>
+        <a href={`${base}projects/`} class="section-link text-meta">
+          {tr('All projects','Tất cả dự án')} <Icon name="chevron-right" size={12} />
+        </a>
+      </div>
+      <div class="tile-grid">
+        {featuredProjects.map(p => (
+          <ProjectTile project={p} assets={assets} lang={lang} compact={true} />
+        ))}
+      </div>
+    </section>
+  )}
+
+  <ExperienceTimeline items={experience} assets={assets} lang={lang} />
+
+  <EducationRecord items={education} assets={assets} lang={lang} />
+
+  <!-- CR3: Featured Credentials -->
+  {featuredCreds.length > 0 && (
+    <section class="section" aria-labelledby="creds-home-heading">
+      <div class="section-heading-row">
+        <h2 id="creds-home-heading" class="section-heading">{tr('Credentials','Chứng chỉ')}</h2>
+        <a href={`${base}credentials/`} class="section-link text-meta">
+          {tr('All credentials','Tất cả chứng chỉ')} <Icon name="chevron-right" size={12} />
+        </a>
+      </div>
+      <div class="cred-compact-grid">
+        {[...featuredCreds.filter(c=>c.image_asset_id), ...featuredCreds.filter(c=>!c.image_asset_id)].map(c => (
+          <CredentialCard credential={c} assets={assets} lang={lang} compact={true} />
+        ))}
+      </div>
+    </section>
+  )}
+
+  <!-- BL1: Research Notes (hide if none) -->
+  {recentPosts.length > 0 && (
+    <section class="section" aria-labelledby="blog-home-heading">
+      <div class="section-heading-row">
+        <h2 id="blog-home-heading" class="section-heading">{tr('Research Notes','Ghi chú nghiên cứu')}</h2>
+        <a href={`${base}blog/`} class="section-link text-meta">
+          {tr('All notes','Tất cả bài viết')} <Icon name="chevron-right" size={12} />
+        </a>
+      </div>
+      <div class="post-list">
+        {recentPosts.map(p => <PostRow post={p} lang={lang} compact={true} />)}
+      </div>
+    </section>
+  )}
+  </div>
+</BaseLayout>
+
+<style>
+  .home-page :global(.section) { margin-block-end: 44px; }
+  .home-page :global(.section:last-child) { margin-block-end: 12px; }
+  .home-page :global(.section-heading) { font-size: 21px; line-height: 1.35; font-weight:600; letter-spacing:-.02em; margin:0 0 16px; padding:0 0 10px; border-bottom:1px solid var(--color-border); }
+  .section-heading-row { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:6px 16px; border-bottom:1px solid var(--color-border); padding-bottom:10px; margin-bottom:16px; }
+  .section-heading-row .section-heading { margin:0; padding:0; border:0; }
+  .section-link { display:inline-flex; align-items:center; gap:4px; color:var(--color-muted); text-decoration:none; font-size:12px; }
+  .section-link:hover { color:var(--color-link); }
+  .cred-compact-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:28px clamp(20px,4cqw,40px); align-items:start; }
+  .post-list { display:flex; flex-direction:column; }
+  @container(max-width:560px) { .cred-compact-grid {grid-template-columns:minmax(0,1fr);} .home-page :global(.section) {margin-block-end:36px;} }
+</style>

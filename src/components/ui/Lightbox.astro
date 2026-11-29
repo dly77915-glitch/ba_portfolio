@@ -1,0 +1,58 @@
+---
+interface Props { lang?: 'en' | 'vi' }
+const { lang = 'en' } = Astro.props;
+const tr = (en:string, vi:string) => lang === 'vi' ? vi : en;
+---
+<dialog class="lightbox" id="lightbox" aria-label={tr('Image viewer','Trình xem ảnh')}>
+  <div class="lightbox__inner">
+    <button class="lightbox__close" id="lightbox-close" aria-label={tr('Close image viewer','Đóng trình xem ảnh')} type="button" autofocus>
+      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+    <figure class="lightbox__figure">
+      <img id="lightbox-img" alt="" class="lightbox__img" />
+      <figcaption id="lightbox-caption" class="lightbox__caption"></figcaption>
+    </figure>
+  </div>
+</dialog>
+<style>
+  .lightbox { position:fixed; inset:0; margin:auto; padding:0; border:0; background:transparent; color:white; width:min(960px,calc(100vw - 32px)); max-width:none; max-height:calc(100dvh - 32px); overflow:auto; }
+  .lightbox::backdrop { background:rgb(0 0 0 / .85); }
+  .lightbox__inner { display:flex; flex-direction:column; align-items:center; gap:12px; min-width:0; }
+  .lightbox__close { align-self:flex-end; position:sticky; top:0; z-index:1; display:grid; place-items:center; flex:none; width:44px; height:44px; background:#22262B; border:1px solid rgb(255 255 255 / .35); border-radius:var(--radius-sm); color:white; cursor:pointer; }
+  .lightbox__close:hover { background:#52525B; }
+  .lightbox__close:focus-visible { outline:2px solid white; outline-offset:-3px; }
+  .lightbox__figure { margin:0; width:100%; display:flex; flex-direction:column; align-items:center; gap:8px; min-width:0; }
+  .lightbox__img { display:block; max-width:100%; max-height:calc(100dvh - 120px); width:auto; height:auto; object-fit:contain; border-radius:0; }
+  .lightbox__caption { font-size:var(--text-meta); color:#E4E4E7; text-align:center; max-width:60ch; overflow-wrap:anywhere; }
+  .lightbox__caption:empty { display:none; }
+</style>
+<script>
+  const dialog=document.querySelector<HTMLDialogElement>('#lightbox');
+  const img=document.querySelector<HTMLImageElement>('#lightbox-img');
+  const caption=document.getElementById('lightbox-caption');
+  const closeBtn=document.querySelector<HTMLButtonElement>('#lightbox-close');
+  let previousFocus:HTMLElement|null=null;
+  let previousOverflow='';
+  if(dialog&&img&&caption&&closeBtn){
+    document.addEventListener('click',e=>{
+      const btn=e.target instanceof Element?e.target.closest<HTMLElement>('[data-lightbox]'):null;
+      const src=btn?.dataset.src;
+      if(!btn||!src||dialog.open)return;
+      previousFocus=btn;
+      previousOverflow=document.body.style.overflow;
+      img.src=src;img.alt=btn.dataset.alt??'';caption.textContent=btn.dataset.caption??'';
+      dialog.showModal();document.body.style.overflow='hidden';closeBtn.focus();
+    });
+    closeBtn.addEventListener('click',()=>dialog.close());
+    dialog.addEventListener('click',e=>{
+      if(e.target!==dialog)return;
+      const r=dialog.getBoundingClientRect();
+      if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();
+    });
+    dialog.addEventListener('close',()=>{
+      img.removeAttribute('src');img.alt='';caption.textContent='';
+      document.body.style.overflow=previousOverflow;
+      previousFocus?.focus();previousFocus=null;
+    });
+  }
+</script>

@@ -1,0 +1,11 @@
+---
+import ReadingPage from '@components/content/ReadingPage.astro';
+import { loadContent } from '@lib/content';
+import { rootProjects } from '@lib/project-paths.mjs';
+export async function getStaticPaths() {
+ const data=await loadContent();
+ return rootProjects(data.projects).map(x=>({params:{slug:x.slug}}));
+}
+const slug=Astro.params.slug!;
+---
+<ReadingPage lang="vi" kind="project" slug={slug} />

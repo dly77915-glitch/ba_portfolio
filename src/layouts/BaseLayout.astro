@@ -1,0 +1,97 @@
+---
+/**
+ * Updated BaseLayout — adds mobile header support, skip link, font loading.
+ */
+import '../styles/base.css';
+import '../styles/components.css';
+import Sidebar from '@components/shell/Sidebar.astro';
+import BreadcrumbBar from '@components/shell/BreadcrumbBar.astro';
+import Footer from '@components/shell/Footer.astro';
+import { loadContent, isFixture } from '@lib/content';
+import { indexableRoutes, localeAlternates } from '@lib/seo-policy.mjs';
+import { url } from '@lib/urls';
+
+interface Props {
+  title: string;
+  description?: string;
+  lang?: 'en' | 'vi';
+  canonicalURL?: string;
+  ogImage?: string;
+  noindex?: boolean;
+  parentBreadcrumb?: { title:string; href:string };
+}
+
+const {
+  title,
+  description = '',
+  lang = 'en',
+  canonicalURL,
+  ogImage,
+  noindex = false,
+  parentBreadcrumb,
+} = Astro.props;
+
+const pageCanonical = canonicalURL ?? (Astro.site ? new URL(Astro.url.pathname, Astro.site).href : undefined);
+const data = await loadContent();
+const profile = data.profile;
+const route = Astro.url.pathname;
+const indexable = indexableRoutes(data);
+const seoPath = indexable.find(path => url(path) === route);
+const preventIndex = isFixture || noindex || !seoPath;
+const alternates = !preventIndex && seoPath && Astro.site
+  ? localeAlternates(seoPath, indexable).map(entry => ({
+      lang: entry.lang,
+      href: new URL(url(entry.path), Astro.site).href,
+    })) : [];
+const name = (lang === 'vi' ? profile?.name_vi : profile?.name_en) ?? 'Portfolio';
+const logo = data.assets.find(a => a.id === profile?.brand_logo_asset_id);
+const favicon = data.assets.find(a => a.id === profile?.favicon_asset_id);
+const pageTitle = `${title} — ${name}`;
+---
+
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="generator" content={Astro.generator} />
+
+    <title>{pageTitle}</title>
+    <meta name="description" content={description} />
+    {pageCanonical && <link rel="canonical" href={pageCanonical} />}
+    {alternates.map(entry => <link rel="alternate" hreflang={entry.lang} href={entry.href} />)}
+    {pageCanonical && <meta property="og:url" content={pageCanonical} />}
+    {ogImage && <meta property="og:image" content={Astro.site ? new URL(ogImage, Astro.site).href : ogImage} />}
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={description} />
+
+    {favicon && <link rel="icon" href={favicon.public_url} />}
+    {preventIndex && <meta name="robots" content="noindex,follow" />}
+
+    <!-- V5 typography; fallback fonts remain available offline. -->
+    <link rel="preconnect" href="https://fonts.bunny.net" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.bunny.net/css?family=inter:400,500,600,700|plus-jakarta-sans:400,500,600,700&display=swap"
+    />
+  </head>
+  <body id="page-top">
+    <a href="#main-content" class="skip-link">{lang === 'vi' ? 'Đến nội dung' : 'Skip to content'}</a>
+
+    <div class="shell" id="shell">
+      <Sidebar lang={lang} name={name} logo={logo} profile={profile} />
+
+      <div class="shell__main">
+        <BreadcrumbBar lang={lang} title={title} parentBreadcrumb={parentBreadcrumb} hasContact={Boolean(profile?.email || profile?.linkedin_url)} />
+        <main id="main-content" tabindex="-1">
+          <slot name="cover" />
+          <div class="shell__content">
+            {isFixture && <p class="preview-notice" role="status">{lang === 'vi' ? 'Dữ liệu kiểm thử UI · Không phải nội dung công bố' : 'UI test data · Not published content'}</p>}
+            <slot />
+          </div>
+        </main>
+        <Footer name={name} lang={lang} profile={profile} />
+      </div>
+    </div>
+  </body>
+</html>

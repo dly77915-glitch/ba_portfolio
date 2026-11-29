@@ -1,0 +1,73 @@
+---
+/**
+ * ExperienceTimeline — E1: Professional Timeline.
+ * Company, role, date range; latest ongoing first.
+ */
+import type { Experience, Asset } from '@lib/validation';
+
+interface Props {
+  items: Experience[];
+  assets?: Asset[];
+  lang?: 'en' | 'vi';
+}
+
+const { items, assets = [], lang = 'en' } = Astro.props;
+const sorted = [...items].sort((a, b) => a.order - b.order);
+
+function formatDate(d: string | null, ongoing: boolean, lang: 'en' | 'vi') {
+  if (ongoing) return lang === 'vi' ? 'Hiện tại' : 'Present';
+  if (!d) return '';
+  const [y, m] = d.split('-');
+  if (!m) return y ?? '';
+  const months_en = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const months_vi = ['Th1','Th2','Th3','Th4','Th5','Th6','Th7','Th8','Th9','Th10','Th11','Th12'];
+  const idx = parseInt(m, 10) - 1;
+  return lang === 'vi'
+    ? `${months_vi[idx] ?? m} ${y}`
+    : `${months_en[idx] ?? m} ${y ?? ''}`;
+}
+---
+
+<section class="section" aria-labelledby="exp-heading">
+  <h2 id="exp-heading" class="section-heading">
+    {lang === 'vi' ? 'Kinh nghiệm' : 'Experience'}
+  </h2>
+
+  {sorted.length === 0 ? (
+    <p class="text-muted">{lang === 'vi' ? 'Chưa có kinh nghiệm.' : 'No experience entries.'}</p>
+  ) : (
+    <ol class="timeline" role="list">
+      {sorted.map(item => {
+        const logo = assets.find(a => a.id === item.logo_asset_id);
+        const role = lang === 'vi' ? item.role_vi : item.role_en;
+        const start = formatDate(item.start_date, false, lang);
+        const end   = formatDate(item.end_date, item.ongoing, lang);
+        return (
+          <li class="timeline__item">
+            {logo ? <img class="timeline__logo" src={logo.public_url} alt="" width="36" height="36" loading="lazy" /> : <span class="timeline__logo asset-fallback" aria-hidden="true">{item.organization.split(/\s+/).map(w=>w[0]).join('').slice(0,3)}</span>}
+            <div class="timeline__body">
+              <div class="timeline__header">
+                <span class="timeline__role">{item.organization}</span>
+
+              </div>
+              <div class="timeline__org">{role}</div>
+            </div>
+            <div class="timeline__date text-meta">{start}{end ? ` – ${end}` : ''}</div>
+          </li>
+        );
+      })}
+    </ol>
+  )}
+</section>
+
+<style>
+.timeline { list-style:none; padding:0; display:flex; flex-direction:column; gap:14px; }
+  .timeline__item { display:grid; grid-template-columns:var(--size-org-logo) minmax(0,1fr) auto; align-items:center; gap:4px 12px; }
+  .timeline__logo {width:var(--size-org-logo);height:var(--size-org-logo);object-fit:contain;border-radius:var(--radius-sm);border:0;}
+  img.timeline__logo {background:transparent;}
+  .timeline__body { min-width:0; display:flex; flex-direction:column; gap:2px; overflow-wrap:anywhere; }
+  .timeline__role { font-size:14px; font-weight:600; line-height:1.4; }
+  .timeline__org { font-size:13px; color:var(--color-muted); line-height:1.5; }
+  .timeline__date { text-align:right; font-variant-numeric:tabular-nums; }
+  @container(max-width:520px) { .timeline__item {grid-template-columns:var(--size-org-logo) minmax(0,1fr);} .timeline__logo {grid-row:span 2;} .timeline__date {grid-column:2;text-align:left;} }
+</style>
